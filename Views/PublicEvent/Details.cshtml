@@ -1,0 +1,175 @@
+﻿@model EventManagement.Models.Event
+@{
+    ViewData["Title"] = Model.Title;
+    var isPreview = ViewBag.IsPreview as bool? ?? false;
+    var totalBooked = Model.Registrations.Count;
+    var remainingOverall = Math.Max(0, Model.MaxCapacity - totalBooked);
+    var today = DateTime.Today;
+    var isRegOpen = Model.IsPublished && !Model.IsRegistrationClosed && today >= Model.RegistrationStart.Date && today <= Model.RegistrationEnd.Date && remainingOverall > 0;
+}
+
+<style>
+    .event-page { font-family: '@Model.FontFamily', sans-serif; }
+    .brand-bg { background-color: @Model.PrimaryColor; color: #fff; }
+    .brand-btn { background-color: @Model.PrimaryColor; border-color: @Model.PrimaryColor; color: #fff; }
+    .brand-btn:hover { opacity: 0.9; color: #fff; }
+    .brand-border { border-left: 4px solid @Model.PrimaryColor; }
+</style>
+
+<div class="event-page">
+    @if (isPreview)
+    {
+        <div class="alert alert-warning text-center fw-bold">
+            PREVIEW MODE — This event is currently a Draft. Publish it from Manage page to allow public registrations.
+        </div>
+    }
+
+    <!-- Hero Banner -->
+    <div class="card border-0 shadow-sm overflow-hidden mb-4">
+        @if (!string.IsNullOrEmpty(Model.BannerPath))
+        {
+            <img src="@Model.BannerPath" class="w-100" style="max-height: 360px; object-fit: cover;" alt="@Model.Title" />
+        }
+        <div class="p-4 p-md-5 @(Model.TemplateName == "Modern" ? "brand-bg" : "bg-white border-bottom")">
+            <span class="badge @(Model.TemplateName == "Modern" ? "bg-light text-dark" : "brand-bg") mb-2">@Model.Category • @Model.Mode</span>
+            <h1 class="display-5 fw-bold">@Model.Title</h1>
+            @if (!string.IsNullOrEmpty(Model.HeroHeading))
+            {
+                <p class="lead mb-3">@Model.HeroHeading</p>
+            }
+            <div class="d-flex flex-wrap gap-3 small mt-3">
+                <span>📅 <strong>@Model.EventDate.ToString("dddd, dd MMM yyyy")</strong></span>
+                <span>⏰ @Model.StartTime - @Model.EndTime</span>
+                <span>📍 @Model.Venue</span>
+            </div>
+            @if (!string.IsNullOrEmpty(Model.Highlights))
+            {
+                <div class="mt-3">
+                    @foreach (var item in Model.Highlights.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        <span class="badge bg-dark bg-opacity-75 me-1">✨ @item.Trim()</span>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: Dynamic Landing Sections -->
+        <div class="col-lg-7">
+            @foreach (var sec in Model.LandingSections.OrderBy(s => s.DisplayOrder))
+            {
+                <div class="card shadow-sm mb-3 border-0 brand-border">
+                    <div class="card-body">
+                        <h4 class="fw-bold">@sec.Heading</h4>
+                        <p class="mb-0" style="white-space: pre-line;">@sec.Content</p>
+                    </div>
+                </div>
+            }
+
+            <div class="card shadow-sm border-0 bg-white">
+                <div class="card-body small text-muted">
+                    <strong>Organized by:</strong> @Model.OrganizerName (@Model.Organization?.Name) <br />
+                    <strong>Contact:</strong> @Model.ContactEmail | @Model.ContactPhone
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Tickets & Dynamic Registration Form -->
+        <div class="col-lg-5">
+            <div class="card shadow-sm border-0 sticky-top" style="top: 20px;">
+                <div class="card-header brand-bg fw-bold d-flex justify-content-between">
+                    <span>Register Now (Free)</span>
+                    <span>@remainingOverall seats left</span>
+                </div>
+                <div class="card-body">
+                    @if (!isRegOpen)
+                    {
+                        <div class="alert alert-secondary mb-0">
+                            Registrations are currently closed or sold out.
+                        </div>
+                    }
+                    else
+                    {
+                        <form action="/event/@Model.Slug/register" method="post">
+                            @Html.AntiForgeryToken()
+
+                            <!-- Ticket Selection -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Select Ticket Category *</label>
+                                @foreach (var t in Model.TicketCategories)
+                                {
+                                    var booked = Model.Registrations.Count(r => r.TicketCategoryId == t.Id);
+                                    var left = Math.Max(0, t.Quantity - booked);
+                                    <div class="form-check border rounded p-2 mb-2 @(left == 0 ? "bg-light text-muted" : "")">
+                                        <input class="form-check-input ms-1" type="radio" name="ticketCategoryId" id="t_@t.Id" value="@t.Id" disabled="@(left == 0)" required />
+                                        <label class="form-check-label ms-2 w-75" for="t_@t.Id">
+                                            <strong>@t.Name</strong> <span class="badge @(left > 0 ? "bg-success" : "bg-danger") float-end">@left left</span>
+                                            @if (!string.IsNullOrEmpty(t.Description))
+                                            {
+                                                <div class="small text-muted">@t.Description</div>
+                                            }
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+
+                            <hr />
+
+                            <!-- Dynamic Form Fields -->
+                            @foreach (var field in Model.FormFields.OrderBy(f => f.DisplayOrder))
+                            {
+                                var inputName = $"field_{field.Id}";
+                                var reqAttr = field.IsRequired ? "required" : "";
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">
+                                        @field.Label @(field.IsRequired ? "*" : "")
+                                    </label>
+
+                                    @if (field.FieldType == "textarea")
+                                    {
+                                        <textarea name="@inputName" class="form-control" rows="2" @reqAttr></textarea>
+                                    }
+                                    else if (field.FieldType == "dropdown")
+                                    {
+                                        <select name="@inputName" class="form-select" @reqAttr>
+                                            <option value="">-- Select --</option>
+                                            @foreach (var opt in (field.Options ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                            {
+                                                <option value="@opt.Trim()">@opt.Trim()</option>
+                                            }
+                                        </select>
+                                    }
+                                    else if (field.FieldType == "radio")
+                                    {
+                                        foreach (var opt in (field.Options ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                                        {
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" name="@inputName" value="@opt.Trim()" @reqAttr />
+                                                <label class="form-check-label">@opt.Trim()</label>
+                                            </div>
+                                        }
+                                    }
+                                    else if (field.FieldType == "checkbox")
+                                    {
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="@inputName" value="Yes" @reqAttr />
+                                            <label class="form-check-label">@(string.IsNullOrWhiteSpace(field.Options) ? "Yes" : field.Options)</label>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        var htmlType = field.FieldType == "phone" ? "tel" : field.FieldType;
+                                        <input type="@htmlType" name="@inputName" class="form-control" @reqAttr />
+                                    }
+                                </div>
+                            }
+
+                            <button type="submit" class="btn brand-btn w-100 btn-lg">Complete Registration</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

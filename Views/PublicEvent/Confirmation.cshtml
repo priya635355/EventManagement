@@ -1,0 +1,33 @@
+﻿@model EventManagement.Models.Registration
+@{
+    ViewData["Title"] = "Registration Confirmed";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6">
+        <div class="card shadow border-0 text-center p-4">
+            <div class="card-body">
+                <div class="display-4 text-success mb-2">✅</div>
+                <h2 class="fw-bold">Registration Confirmed!</h2>
+                <p class="text-muted">You are registered for <strong>@Model.Event?.Title</strong></p>
+
+                <div class="bg-light border rounded p-3 my-3">
+                    <div class="small text-muted">YOUR REGISTRATION ID</div>
+                    <h3 class="fw-bold text-primary mb-0">@Model.RegistrationCode</h3>
+                </div>
+
+                <ul class="list-group list-group-flush text-start mb-4">
+                    <li class="list-group-item"><strong>Participant:</strong> @Model.ParticipantName</li>
+                    <li class="list-group-item"><strong>Ticket Category:</strong> @Model.TicketCategory?.Name</li>
+                    <li class="list-group-item"><strong>Event Date:</strong> @Model.Event?.EventDate.ToString("dd MMM yyyy") (@Model.Event?.StartTime)</li>
+                    <li class="list-group-item"><strong>Venue:</strong> @Model.Event?.Venue</li>
+                </ul>
+
+                <div class="d-flex justify-content-center gap-2">
+                    <button onclick="window.print()" class="btn btn-outline-dark">Print Pass</button>
+                    <a href="/event/@Model.Event?.Slug" class="btn btn-primary">Back to Event</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

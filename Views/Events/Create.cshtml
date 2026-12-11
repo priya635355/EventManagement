@@ -1,0 +1,114 @@
+﻿@model EventManagement.Models.Event
+@{
+    ViewData["Title"] = "Create New Event";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h4 class="mb-0">Create New Event</h4>
+            </div>
+            <div class="card-body">
+                <form asp-action="Create" method="post" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label fw-semibold">Event Title *</label>
+                        <input asp-for="Title" class="form-control" required placeholder="e.g. TechFest Hackathon 2026" />
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Category" class="form-label fw-semibold">Category *</label>
+                            <select asp-for="Category" class="form-select">
+                                <option>Workshop</option>
+                                <option>Hackathon</option>
+                                <option>Conference</option>
+                                <option>Webinar</option>
+                                <option>Cultural Fest</option>
+                                <option>Meetup</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="Mode" class="form-label fw-semibold">Event Mode *</label>
+                            <select asp-for="Mode" class="form-select">
+                                <option value="Offline">Offline (In-Person)</option>
+                                <option value="Online">Online (Virtual)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label fw-semibold">Description *</label>
+                        <textarea asp-for="Description" class="form-control" rows="3" required placeholder="Describe what attendees will learn or experience..."></textarea>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="EventDate" class="form-label fw-semibold">Event Date *</label>
+                            <input asp-for="EventDate" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="StartTime" class="form-label fw-semibold">Start Time *</label>
+                            <input asp-for="StartTime" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="EndTime" class="form-label fw-semibold">End Time *</label>
+                            <input asp-for="EndTime" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Venue" class="form-label fw-semibold">Venue / Meeting Link *</label>
+                        <input asp-for="Venue" class="form-control" required placeholder="Main Auditorium, IIT Delhi OR Zoom Link" />
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="OrganizerName" class="form-label fw-semibold">Organizer Name *</label>
+                            <input asp-for="OrganizerName" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="ContactEmail" class="form-label fw-semibold">Contact Email *</label>
+                            <input asp-for="ContactEmail" type="email" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="ContactPhone" class="form-label fw-semibold">Contact Phone *</label>
+                            <input asp-for="ContactPhone" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="MaxCapacity" class="form-label fw-semibold">Max Event Capacity *</label>
+                            <input asp-for="MaxCapacity" type="number" min="1" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="RegistrationStart" class="form-label fw-semibold">Reg. Start Date *</label>
+                            <input asp-for="RegistrationStart" type="date" class="form-control" required />
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="RegistrationEnd" class="form-label fw-semibold">Reg. End Date *</label>
+                            <input asp-for="RegistrationEnd" type="date" class="form-control" required />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Event Banner Image</label>
+                            <input type="file" name="bannerFile" accept="image/*" class="form-control" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-semibold">Event Logo</label>
+                            <input type="file" name="logoFile" accept="image/*" class="form-control" />
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-between mt-3">
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-primary px-4">Create & Open Builder &rarr;</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

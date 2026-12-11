@@ -1,0 +1,482 @@
+﻿@model EventManagement.Models.Event
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Manage - " + Model.Title;
+    var filteredRegs = ViewBag.FilteredRegistrations as List<EventManagement.Models.Registration> ?? new();
+}
+
+<!-- Top Header & Publish Bar -->
+<div class="card shadow-sm mb-4 border-0">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h3 class="fw-bold mb-1">@Model.Title</h3>
+            <span class="badge @(Model.IsPublished ? "bg-success" : "bg-warning text-dark")">
+                @(Model.IsPublished ? "Published" : "Draft")
+            </span>
+            <span class="badge @(Model.IsRegistrationClosed ? "bg-danger" : "bg-info text-dark")">
+                @(Model.IsRegistrationClosed ? "Registrations Closed" : "Registrations Open")
+            </span>
+            <span class="text-muted ms-2 small">Public URL: <code>/event/@Model.Slug</code></span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            <!-- Preview / Public Link -->
+            <a href="/event/@Model.Slug?preview=true" target="_blank" class="btn btn-outline-primary btn-sm">
+                Preview Landing Page
+            </a>
+
+            <!-- Publish / Unpublish -->
+            @if (!Model.IsPublished)
+            {
+                <form asp-action="ToggleStatus" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="actionType" value="publish" />
+                    <button type="submit" class="btn btn-success btn-sm">Publish Event</button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="ToggleStatus" method="post">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="actionType" value="unpublish" />
+                    <button type="submit" class="btn btn-warning btn-sm">Unpublish</button>
+                </form>
+            }
+
+            <!-- Open / Close Registrations -->
+            <form asp-action="ToggleStatus" method="post">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <input type="hidden" name="actionType" value="@(Model.IsRegistrationClosed ? "openReg" : "closeReg")" />
+                <button type="submit" class="btn btn-outline-dark btn-sm">
+                    @(Model.IsRegistrationClosed ? "Re-open Registrations" : "Close Registrations")
+                </button>
+            </form>
+
+            <!-- Delete Event -->
+            <form asp-action="Delete" method="post" onsubmit="return confirm('Delete this event permanently?');">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Navigation Tabs -->
+<ul class="nav nav-tabs mb-4" id="manageTabs" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-landing" type="button">1. Landing Page Builder</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-form" type="button">2. Registration Form Builder</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-tickets" type="button">3. Ticket Categories</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tab-participants" type="button">
+            4. Participants (@Model.Registrations.Count / @Model.MaxCapacity)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- TAB 1: LANDING PAGE BUILDER -->
+    <div class="tab-pane fade show active" id="tab-landing">
+        <div class="row g-4">
+            <!-- Theme & Event Settings -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Theme, Colors & Event Details</div>
+                    <div class="card-body">
+                        <form asp-action="UpdateDetails" method="post" enctype="multipart/form-data">
+                            <input type="hidden" name="id" value="@Model.Id" />
+
+                            <div class="row">
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Template</label>
+                                    <select name="templateName" class="form-select form-select-sm">
+                                        <option value="Modern" selected="@(Model.TemplateName == "Modern")">Modern Hero</option>
+                                        <option value="Minimal" selected="@(Model.TemplateName == "Minimal")">Minimal Clean</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Primary Color</label>
+                                    <input type="color" name="primaryColor" value="@Model.PrimaryColor" class="form-control form-control-color w-100" />
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Font Style</label>
+                                    <select name="fontFamily" class="form-select form-select-sm">
+                                        <option value="Segoe UI" selected="@(Model.FontFamily == "Segoe UI")">Sans-Serif (Modern)</option>
+                                        <option value="Georgia" selected="@(Model.FontFamily == "Georgia")">Serif (Editorial)</option>
+                                        <option value="Courier New" selected="@(Model.FontFamily == "Courier New")">Monospace (Tech)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Hero Tagline / Heading</label>
+                                <input type="text" name="heroHeading" value="@Model.HeroHeading" class="form-control form-control-sm" placeholder="e.g. Build the Future in 24 Hours!" />
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Event Title</label>
+                                <input type="text" name="title" value="@Model.Title" class="form-control form-control-sm" required />
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Short Description</label>
+                                <textarea name="description" class="form-control form-control-sm" rows="2" required>@Model.Description</textarea>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Key Highlights (comma separated)</label>
+                                <input type="text" name="highlights" value="@Model.Highlights" class="form-control form-control-sm" placeholder="Free Swag, Live Mentorship, Certificates" />
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Category</label>
+                                    <input type="text" name="category" value="@Model.Category" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Mode</label>
+                                    <select name="mode" class="form-select form-select-sm">
+                                        <option value="Offline" selected="@(Model.Mode == "Offline")">Offline</option>
+                                        <option value="Online" selected="@(Model.Mode == "Online")">Online</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Max Capacity</label>
+                                    <input type="number" name="maxCapacity" value="@Model.MaxCapacity" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Event Date</label>
+                                    <input type="date" name="eventDate" value="@Model.EventDate.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">Start Time</label>
+                                    <input type="text" name="startTime" value="@Model.StartTime" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <label class="form-label small fw-bold">End Time</label>
+                                    <input type="text" name="endTime" value="@Model.EndTime" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label small fw-bold">Reg. Start</label>
+                                    <input type="date" name="registrationStart" value="@Model.RegistrationStart.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+                                </div>
+                                <div class="col-md-6 mb-2">
+                                    <label class="form-label small fw-bold">Reg. End</label>
+                                    <input type="date" name="registrationEnd" value="@Model.RegistrationEnd.ToString("yyyy-MM-dd")" class="form-control form-control-sm" />
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Venue / Link</label>
+                                <input type="text" name="venue" value="@Model.Venue" class="form-control form-control-sm" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Update Banner Image</label>
+                                <input type="file" name="bannerFile" accept="image/*" class="form-control form-control-sm" />
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-sm w-100">Save Appearance & Details</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Landing Page Sections (Add & Reorder) -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm mb-3">
+                    <div class="card-header bg-white fw-bold">Add Landing Page Section</div>
+                    <div class="card-body">
+                        <form asp-action="AddSection" method="post">
+                            <input type="hidden" name="eventId" value="@Model.Id" />
+                            <div class="row mb-2">
+                                <div class="col-md-5">
+                                    <select name="sectionType" class="form-select form-select-sm">
+                                        <option value="About">About the Event</option>
+                                        <option value="Schedule">Event Schedule</option>
+                                        <option value="Speakers">Speakers / Guests</option>
+                                        <option value="Sponsors">Sponsors</option>
+                                        <option value="Venue">Venue Details</option>
+                                        <option value="FAQs">FAQs</option>
+                                        <option value="Contact">Contact Info</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-7">
+                                    <input type="text" name="heading" class="form-control form-control-sm" placeholder="Section Heading" required />
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <textarea name="content" class="form-control form-control-sm" rows="3" placeholder="Section details, speaker names, schedule timings..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-dark btn-sm">+ Add Section</button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Current Page Sections (Reorder or Remove)</div>
+                    <ul class="list-group list-group-flush">
+                        @foreach (var sec in Model.LandingSections.OrderBy(s => s.DisplayOrder))
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-start">
+                                <div>
+                                    <span class="badge bg-secondary">@sec.SectionType</span>
+                                    <strong class="ms-1">@sec.Heading</strong>
+                                    <p class="small text-muted mb-0 mt-1">@sec.Content</p>
+                                </div>
+                                <div class="btn-group btn-group-sm">
+                                    <form asp-action="MoveSection" method="post" class="d-inline">
+                                        <input type="hidden" name="sectionId" value="@sec.Id" />
+                                        <input type="hidden" name="direction" value="up" />
+                                        <button type="submit" class="btn btn-outline-secondary" title="Move Up">&uarr;</button>
+                                    </form>
+                                    <form asp-action="MoveSection" method="post" class="d-inline">
+                                        <input type="hidden" name="sectionId" value="@sec.Id" />
+                                        <input type="hidden" name="direction" value="down" />
+                                        <button type="submit" class="btn btn-outline-secondary" title="Move Down">&darr;</button>
+                                    </form>
+                                    <form asp-action="MoveSection" method="post" class="d-inline">
+                                        <input type="hidden" name="sectionId" value="@sec.Id" />
+                                        <input type="hidden" name="direction" value="delete" />
+                                        <button type="submit" class="btn btn-outline-danger" title="Delete">&times;</button>
+                                    </form>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: DYNAMIC REGISTRATION FORM BUILDER -->
+    <div class="tab-pane fade" id="tab-form">
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Add Custom Form Field</div>
+                    <div class="card-body">
+                        <form asp-action="AddFormField" method="post">
+                            <input type="hidden" name="eventId" value="@Model.Id" />
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Field Label *</label>
+                                <input type="text" name="label" class="form-control" placeholder="e.g. GitHub Profile, Year of Study, T-Shirt Size" required />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Field Type</label>
+                                <select name="fieldType" class="form-select">
+                                    <option value="text">Short Text</option>
+                                    <option value="textarea">Long Text</option>
+                                    <option value="email">Email</option>
+                                    <option value="phone">Phone Number</option>
+                                    <option value="number">Number</option>
+                                    <option value="dropdown">Dropdown</option>
+                                    <option value="radio">Radio Buttons</option>
+                                    <option value="checkbox">Checkbox</option>
+                                    <option value="date">Date</option>
+                                </select>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Options (For Dropdown / Radio / Checkbox)</label>
+                                <input type="text" name="options" class="form-control" placeholder="Comma separated: 1st Year, 2nd Year, 3rd Year" />
+                            </div>
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" name="isRequired" value="true" checked id="reqCheck" />
+                                <label class="form-check-label" for="reqCheck">Mandatory Field</label>
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">+ Add Field to Form</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Active Registration Form Fields</div>
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Label</th>
+                                <th>Type</th>
+                                <th>Required</th>
+                                <th>Options</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var field in Model.FormFields.OrderBy(f => f.DisplayOrder))
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@field.Label</td>
+                                    <td><span class="badge bg-light text-dark border">@field.FieldType</span></td>
+                                    <td>@(field.IsRequired ? "Yes" : "Optional")</td>
+                                    <td class="small text-muted">@(field.Options ?? "-")</td>
+                                    <td class="text-end">
+                                        <form asp-action="DeleteFormField" method="post">
+                                            <input type="hidden" name="fieldId" value="@field.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: TICKET CATEGORIES -->
+    <div class="tab-pane fade" id="tab-tickets">
+        <div class="row g-4">
+            <div class="col-md-5">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Create Free Ticket Category</div>
+                    <div class="card-body">
+                        <form asp-action="AddTicketCategory" method="post">
+                            <input type="hidden" name="eventId" value="@Model.Id" />
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Ticket Name *</label>
+                                <input type="text" name="name" class="form-control" placeholder="e.g. Student Pass, VIP, General" required />
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Description</label>
+                                <input type="text" name="description" class="form-control" placeholder="Who is this ticket for?" />
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Seat Quantity *</label>
+                                <input type="number" name="quantity" min="1" value="50" class="form-control" required />
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">+ Add Ticket Tier</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white fw-bold">Ticket Tiers & Remaining Seats</div>
+                    <table class="table align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Category</th>
+                                <th>Booked / Total</th>
+                                <th>Remaining</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var t in Model.TicketCategories)
+                            {
+                                var booked = Model.Registrations.Count(r => r.TicketCategoryId == t.Id);
+                                var rem = Math.Max(0, t.Quantity - booked);
+                                <tr>
+                                    <td>
+                                        <strong>@t.Name</strong><br />
+                                        <small class="text-muted">@t.Description</small>
+                                    </td>
+                                    <td>@booked / @t.Quantity</td>
+                                    <td><span class="badge @(rem > 0 ? "bg-success" : "bg-danger")">@rem seats left</span></td>
+                                    <td class="text-end">
+                                        <form asp-action="DeleteTicketCategory" method="post">
+                                            <input type="hidden" name="ticketId" value="@t.Id" />
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: PARTICIPANTS & CSV EXPORT -->
+    <div class="tab-pane fade" id="tab-participants">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold">Registered Participants (@filteredRegs.Count)</span>
+                <a asp-action="ExportCsv" asp-route-id="@Model.Id" class="btn btn-success btn-sm">Download CSV Export</a>
+            </div>
+            <div class="card-body">
+                <!-- Search & Filter Form -->
+                <form method="get" asp-action="Manage" class="row g-2 mb-3">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <div class="col-md-4">
+                        <input type="text" name="search" value="@ViewBag.Search" class="form-control form-control-sm" placeholder="Search name, email, phone, or ID..." />
+                    </div>
+                    <div class="col-md-3">
+                        <select name="ticketFilter" class="form-select form-select-sm">
+                            <option value="">All Ticket Categories</option>
+                            @foreach (var t in Model.TicketCategories)
+                            {
+                                <option value="@t.Id" selected="@(ViewBag.TicketFilter != null && (int)ViewBag.TicketFilter == t.Id)">@t.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="date" name="dateFilter" value="@ViewBag.DateFilter" class="form-control form-control-sm" />
+                    </div>
+                    <div class="col-md-2 d-flex gap-1">
+                        <button type="submit" class="btn btn-dark btn-sm w-100">Filter</button>
+                        <a asp-action="Manage" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm">Reset</a>
+                    </div>
+                </form>
+
+                @if (!filteredRegs.Any())
+                {
+                    <p class="text-muted text-center py-4">No participants found matching the criteria.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-hover align-middle small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Reg ID</th>
+                                    <th>Participant</th>
+                                    <th>Ticket</th>
+                                    <th>Submitted Form Answers</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var reg in filteredRegs)
+                                {
+                                    var answers = JsonSerializer.Deserialize<Dictionary<string, string>>(reg.ResponsesJson) ?? new();
+                                    <tr>
+                                        <td><span class="badge bg-dark">@reg.RegistrationCode</span></td>
+                                        <td>
+                                            <strong>@reg.ParticipantName</strong><br />
+                                            @reg.ParticipantEmail • @reg.ParticipantPhone
+                                        </td>
+                                        <td><span class="badge bg-info text-dark">@reg.TicketCategory?.Name</span></td>
+                                        <td>
+                                            @foreach (var kv in answers)
+                                            {
+                                                <div><strong>@kv.Key:</strong> @kv.Value</div>
+                                            }
+                                        </td>
+                                        <td>@reg.RegisteredAt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
